@@ -1,0 +1,108 @@
+@model IEnumerable<OrcaFlow.Application.DTOs.ClientDto>
+@{
+    ViewData["Title"] = "Clientes";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0" style="font-size:20px">Clientes</h2>
+        <p class="text-muted small mb-0">@Model.Count() cliente(s) cadastrado(s)</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-person-plus me-1"></i> Novo Cliente
+    </a>
+</div>
+
+@if (Model.Any())
+{
+    <div class="table-card">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Empresa</th>
+                    <th>Email</th>
+                    <th>Telefone</th>
+                    <th class="text-center">Orçamentos</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model.OrderBy(x => x.Name))
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div style="width:34px;height:34px;border-radius:50%;background:var(--color-accent);color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">
+                                    @c.Name.Substring(0, 1).ToUpper()
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">@c.Name</div>
+                                    @if (!string.IsNullOrEmpty(c.Document))
+                                    {
+                                        <small class="text-muted">@c.Document</small>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td>@(c.CompanyName ?? "—")</td>
+                        <td>
+                            <a href="mailto:@c.Email" class="text-decoration-none text-primary">@c.Email</a>
+                        </td>
+                        <td>@(c.Phone ?? "—")</td>
+                        <td class="text-center">
+                            <span class="badge bg-primary rounded-pill">@c.QuoteCount</span>
+                        </td>
+                        <td class="text-center">
+                            @if (c.IsActive)
+                            {
+                                <span class="badge-status badge-won">Ativo</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status badge-lost">Inativo</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <div class="d-flex gap-1 justify-content-end">
+                                <a asp-action="Details" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <form asp-action="Delete" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                data-confirm="Excluir cliente @c.Name?">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-people"></i>
+                <h5>Nenhum cliente cadastrado</h5>
+                <p class="small">Cadastre seu primeiro cliente para criar orçamentos.</p>
+                <a asp-action="Create" class="btn btn-primary btn-sm mt-2">
+                    <i class="bi bi-person-plus me-1"></i>Novo Cliente
+                </a>
+            </div>
+        </div>
+    </div>
+}

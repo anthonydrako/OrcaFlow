@@ -1,0 +1,210 @@
+@model OrcaFlow.Application.DTOs.DashboardDto
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon primary"><i class="bi bi-file-earmark-text"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.TotalQuotes</div>
+                <div class="stat-label">Total</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon accent"><i class="bi bi-send"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.SentCount</div>
+                <div class="stat-label">Enviados</div>
+                <div class="stat-sub">@Model.TotalPendingValue.ToString("C2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon success"><i class="bi bi-trophy"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.WonCount</div>
+                <div class="stat-label">Ganhos</div>
+                <div class="stat-sub">@Model.TotalWonValue.ToString("C2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon danger"><i class="bi bi-x-circle"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.LostCount</div>
+                <div class="stat-label">Perdidos</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon warning"><i class="bi bi-pencil-square"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.DraftCount</div>
+                <div class="stat-label">Rascunhos</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-icon purple"><i class="bi bi-graph-up-arrow"></i></div>
+            <div class="stat-content">
+                <div class="stat-value">@Model.WinRate.ToString("F0")%</div>
+                <div class="stat-label">Taxa de Ganho</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Win Rate Bar -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold" style="font-size:13px;">Taxa de Conversão</span>
+            <span class="fw-bold" style="color:var(--color-success)">@Model.WinRate.ToString("F1")%</span>
+        </div>
+        <div class="win-rate-bar">
+            <div class="win-rate-fill" data-rate="@Model.WinRate.ToString("F1")" style="width:0%"></div>
+        </div>
+        <div class="d-flex justify-content-between mt-1" style="font-size:11px; color:var(--color-text-muted)">
+            <span>@Model.LostCount perdidos</span>
+            <span>@Model.WonCount ganhos</span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Pipeline -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-funnel-fill text-primary"></i>
+                    <span>Pipeline Ativo</span>
+                </div>
+                <a asp-controller="Quotes" asp-action="Index" asp-route-status="2" class="btn btn-sm btn-outline-primary">Ver todos</a>
+            </div>
+            @if (Model.Pipeline.Any())
+            {
+                <div class="card-body p-0">
+                    @foreach (var item in Model.Pipeline)
+                    {
+                        <div class="pipeline-item">
+                            <div class="pipeline-indicator @(item.Status == OrcaFlow.Domain.Enums.QuoteStatus.Viewed ? "indicator-viewed" : "indicator-sent")"></div>
+                            <div class="flex-1" style="min-width:0">
+                                <div class="fw-semibold" style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">@item.ClientName</div>
+                                <div style="font-size:11px; color:var(--color-text-muted)">@item.Number · Vence @item.ValidUntil.ToString("dd/MM")</div>
+                            </div>
+                            <div class="text-end flex-shrink-0">
+                                <div class="fw-bold" style="font-size:13px; color:var(--color-primary)">@item.Total.ToString("C2")</div>
+                                <a asp-controller="Quotes" asp-action="Details" asp-route-id="@item.QuoteId" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:11px">Ver</a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card-body">
+                    <div class="empty-state">
+                        <i class="bi bi-funnel"></i>
+                        <h5>Pipeline vazio</h5>
+                        <p class="small">Nenhum orçamento enviado aguardando resposta.</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Recent Quotes -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    <span>Orçamentos Recentes</span>
+                </div>
+                <a asp-controller="Quotes" asp-action="Create" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-lg"></i> Novo
+                </a>
+            </div>
+            @if (Model.RecentQuotes.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Nº</th>
+                                <th>Cliente</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Validade</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var q in Model.RecentQuotes)
+                            {
+                                <tr>
+                                    <td><span class="fw-semibold text-primary">@q.Number</span></td>
+                                    <td>
+                                        <div class="fw-semibold" style="font-size:13px">@q.ClientName</div>
+                                        @if (!string.IsNullOrEmpty(q.ClientCompany))
+                                        {
+                                            <small class="text-muted">@q.ClientCompany</small>
+                                        }
+                                    </td>
+                                    <td class="fw-bold">@q.Total.ToString("C2")</td>
+                                    <td>
+                                        @{
+                                            var badgeClass = q.Status switch {
+                                                OrcaFlow.Domain.Enums.QuoteStatus.Draft   => "badge-draft",
+                                                OrcaFlow.Domain.Enums.QuoteStatus.Sent    => "badge-sent",
+                                                OrcaFlow.Domain.Enums.QuoteStatus.Viewed  => "badge-viewed",
+                                                OrcaFlow.Domain.Enums.QuoteStatus.Won     => "badge-won",
+                                                OrcaFlow.Domain.Enums.QuoteStatus.Lost    => "badge-lost",
+                                                _ => "badge-expired"
+                                            };
+                                        }
+                                        <span class="badge-status @badgeClass">@q.StatusLabel</span>
+                                    </td>
+                                    <td>
+                                        <span class="@(q.IsExpired ? "text-danger fw-semibold" : "text-muted")" style="font-size:12px">
+                                            @q.ValidUntil.ToString("dd/MM/yyyy")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a asp-controller="Quotes" asp-action="Details" asp-route-id="@q.Id"
+                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="card-body">
+                    <div class="empty-state">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <h5>Nenhum orçamento ainda</h5>
+                        <p class="small">Crie seu primeiro orçamento agora.</p>
+                        <a asp-controller="Quotes" asp-action="Create" class="btn btn-primary btn-sm mt-2">
+                            <i class="bi bi-plus-lg me-1"></i>Criar Orçamento
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

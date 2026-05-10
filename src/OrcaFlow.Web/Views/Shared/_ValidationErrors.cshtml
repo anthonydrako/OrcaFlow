@@ -1,0 +1,18 @@
+@model Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary
+@if (Model != null && !Model.IsValid)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-circle-fill me-2"></i>
+        <strong>Por favor corrija os erros abaixo:</strong>
+        <ul class="mb-0 mt-1">
+            @foreach (var state in Model.Values)
+            {
+                @foreach (var error in state.Errors)
+                {
+                    <li>@error.ErrorMessage</li>
+                }
+            }
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}

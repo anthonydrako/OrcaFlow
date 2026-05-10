@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>@ViewData["Title"] — OrcaFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+</head>
+<body class="layout-wrapper">
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">
+                <i class="bi bi-lightning-charge-fill"></i>
+            </div>
+            <div class="brand-text">
+                <span class="brand-name">OrcaFlow</span>
+                <span class="brand-tagline">Orçamentos Inteligentes</span>
+            </div>
+        </div>
+
+        <div class="sidebar-menu">
+            <div class="menu-section-label">Menu</div>
+            <a asp-controller="Dashboard" asp-action="Index" class="menu-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" ? "active" : "")">
+                <i class="bi bi-grid-1x2-fill"></i>
+                <span>Dashboard</span>
+            </a>
+            <a asp-controller="Quotes" asp-action="Index" class="menu-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Quotes" ? "active" : "")">
+                <i class="bi bi-file-earmark-text-fill"></i>
+                <span>Orçamentos</span>
+            </a>
+            <a asp-controller="Clients" asp-action="Index" class="menu-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Clients" ? "active" : "")">
+                <i class="bi bi-people-fill"></i>
+                <span>Clientes</span>
+            </a>
+            <a asp-controller="Products" asp-action="Index" class="menu-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Products" ? "active" : "")">
+                <i class="bi bi-box-seam-fill"></i>
+                <span>Produtos/Serviços</span>
+            </a>
+
+            <div class="menu-divider"></div>
+            <div class="menu-section-label">Pipeline</div>
+            <a asp-controller="Quotes" asp-action="Index" asp-route-status="2" class="menu-item">
+                <i class="bi bi-send-fill"></i>
+                <span>Enviados</span>
+            </a>
+            <a asp-controller="Quotes" asp-action="Index" asp-route-status="4" class="menu-item">
+                <i class="bi bi-trophy-fill text-success"></i>
+                <span>Ganhos</span>
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">@(User.Identity?.Name?.Substring(0,1).ToUpper())</div>
+                <div class="user-details">
+                    <span class="user-name">@User.Identity?.Name</span>
+                    <span class="user-role">@(User.IsInRole("Admin") ? "Administrador" : "Vendedor")</span>
+                </div>
+            </div>
+            <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn-logout" title="Sair">
+                    <i class="bi bi-box-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <header class="topbar">
+            <button class="sidebar-toggle" id="sidebarToggle">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="topbar-breadcrumb">
+                <span>@ViewData["Title"]</span>
+            </div>
+            <div class="topbar-actions">
+                <a asp-controller="Quotes" asp-action="Create" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Novo Orçamento
+                </a>
+            </div>
+        </header>
+
+        <main class="page-content">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Warning"] != null)
+            {
+                <div class="alert alert-warning alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Warning"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-x-circle-fill me-2"></i>@TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/app.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

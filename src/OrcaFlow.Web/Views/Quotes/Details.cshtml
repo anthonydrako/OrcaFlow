@@ -1,0 +1,398 @@
+@model OrcaFlow.Application.DTOs.QuoteDto
+@using OrcaFlow.Domain.Enums
+@{
+    ViewData["Title"] = $"Orçamento {Model.Number}";
+    var canEdit = Model.Status != QuoteStatus.Won && Model.Status != QuoteStatus.Lost;
+}
+
+<!-- Header Card -->
+<div class="quote-header-card mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+            <div class="quote-number">Orçamento</div>
+            <div class="quote-title">@Model.Number</div>
+            <div class="quote-meta">
+                <div class="quote-meta-item">
+                    <i class="bi bi-person-fill"></i>
+                    <span>@Model.ClientName @(string.IsNullOrEmpty(Model.ClientCompany) ? "" : $"· {Model.ClientCompany}")</span>
+                </div>
+                <div class="quote-meta-item">
+                    <i class="bi bi-calendar"></i>
+                    <span>Criado em @Model.CreatedAt.ToString("dd/MM/yyyy")</span>
+                </div>
+                <div class="quote-meta-item @(Model.IsExpired ? "text-warning fw-bold" : "")">
+                    <i class="bi bi-calendar-x"></i>
+                    <span>Válido até @Model.ValidUntil.ToString("dd/MM/yyyy")</span>
+                </div>
+                @if (Model.ViewedAt.HasValue)
+                {
+                    <div class="quote-meta-item">
+                        <i class="bi bi-eye-fill"></i>
+                        <span>Visualizado em @Model.ViewedAt.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @{
+                var badgeClass = Model.Status switch {
+                    QuoteStatus.Draft  => "badge-draft",
+                    QuoteStatus.Sent   => "badge-sent",
+                    QuoteStatus.Viewed => "badge-viewed",
+                    QuoteStatus.Won    => "badge-won",
+                    QuoteStatus.Lost   => "badge-lost",
+                    _                  => "badge-expired"
+                };
+            }
+            <span class="badge-status @badgeClass" style="font-size:13px; padding:6px 14px;">@Model.StatusLabel</span>
+            <a asp-action="ExportPdf" asp-route-id="@Model.Id" class="btn btn-sm btn-light">
+                <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+            </a>
+            @if (Model.ViewToken != null)
+            {
+                <button class="btn btn-sm btn-light" onclick="copyLink()" id="copyLinkBtn" title="Copiar link para o cliente">
+                    <i class="bi bi-link-45deg me-1"></i>Link do Cliente
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+@if (canEdit)
+{
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <span class="text-muted small fw-semibold me-2">Ações:</span>
+                @if (Model.Status == QuoteStatus.Draft)
+                {
+                    <form asp-action="Send" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary btn-sm" data-confirm="Enviar este orçamento para o cliente?">
+                            <i class="bi bi-send me-1"></i>Marcar como Enviado
+                        </button>
+                    </form>
+                }
+                <form asp-action="Win" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="reason" value="Fechado pelo vendedor" />
+                    <button type="submit" class="btn btn-success btn-sm" data-confirm="Marcar como GANHO? 🎉">
+                        <i class="bi bi-trophy me-1"></i>Marcar como Ganho
+                    </button>
+                </form>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#loseModal">
+                    <i class="bi bi-x-circle me-1"></i>Marcar como Perdido
+                </button>
+                <!-- Discount -->
+                <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" data-bs-toggle="collapse" data-bs-target="#discountForm">
+                    <i class="bi bi-percent me-1"></i>Desconto
+                </button>
+            </div>
+            <!-- Discount form collapse -->
+            <div class="collapse mt-3" id="discountForm">
+                <form asp-action="ApplyDiscount" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-2 align-items-end">
+                        <div class="col-auto">
+                            <label class="form-label small">Desconto %</label>
+                            <input type="number" name="discountPercent" class="form-control form-control-sm"
+                                   value="@Model.DiscountPercent" min="0" max="100" step="0.01" style="width:120px" />
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label small">Desconto R$</label>
+                            <input type="number" name="discountAmount" class="form-control form-control-sm"
+                                   value="@Model.DiscountAmount" min="0" step="0.01" style="width:140px" />
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary btn-sm">Aplicar</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <!-- Items -->
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-list-ul text-primary"></i>
+                    <span>Itens do Orçamento</span>
+                </div>
+                @if (canEdit)
+                {
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#addItemForm">
+                        <i class="bi bi-plus-lg me-1"></i>Adicionar Item
+                    </button>
+                }
+            </div>
+
+            <!-- Add Item Form -->
+            @if (canEdit)
+            {
+                <div class="collapse" id="addItemForm">
+                    <div class="card-body border-bottom bg-light">
+                        <form asp-action="AddItem" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="QuoteId" value="@Model.Id" />
+                            <input type="hidden" id="ProductId" name="ProductId" />
+                            <input type="hidden" id="ProductName" name="ProductName" />
+
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-5">
+                                    <label class="form-label small">Produto/Serviço *</label>
+                                    <div class="position-relative">
+                                        <input type="text" id="productSearch" class="form-control form-control-sm"
+                                               placeholder="Digite para buscar produto..." autocomplete="off" />
+                                        <div id="productResults" class="dropdown-menu w-100" style="max-height:200px; overflow-y:auto"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Qtd *</label>
+                                    <input type="number" id="Quantity" name="Quantity" class="form-control form-control-sm"
+                                           value="1" min="0.001" step="0.001" required />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Unidade</label>
+                                    <input type="text" id="Unit" name="Unit" class="form-control form-control-sm"
+                                           value="un" maxlength="20" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Preço Unit.</label>
+                                    <input type="number" id="UnitPrice" name="UnitPrice" class="form-control form-control-sm"
+                                           value="0.00" min="0" step="0.01" />
+                                </div>
+                                <div class="col-md-1">
+                                    <label class="form-label small">Desc%</label>
+                                    <input type="number" id="DiscountPercent" name="DiscountPercent" class="form-control form-control-sm"
+                                           value="0" min="0" max="100" step="0.01" />
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-6">
+                                    <label class="form-label small">Descrição</label>
+                                    <input type="text" name="Description" class="form-control form-control-sm"
+                                           placeholder="Detalhes adicionais..." />
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="p-2 bg-white rounded border text-center">
+                                        <small class="text-muted d-block">Total item</small>
+                                        <strong id="itemTotal" style="color:var(--color-primary)">R$ 0,00</strong>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-success btn-sm w-100">
+                                        <i class="bi bi-plus-lg me-1"></i>Adicionar
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+
+            @if (Model.Items.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Produto/Serviço</th>
+                                <th class="text-center">Qtd</th>
+                                <th class="text-end">Unit.</th>
+                                <th class="text-center">Desc.</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@item.ProductName</div>
+                                        @if (!string.IsNullOrEmpty(item.Description))
+                                        {
+                                            <small class="text-muted">@item.Description</small>
+                                        }
+                                    </td>
+                                    <td class="text-center">@item.Quantity @item.Unit</td>
+                                    <td class="text-end">@item.UnitPrice.ToString("C2")</td>
+                                    <td class="text-center">
+                                        @(item.DiscountPercent > 0 ? $"{item.DiscountPercent:F1}%" : "—")
+                                    </td>
+                                    <td class="text-end fw-bold">@item.TotalPrice.ToString("C2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Totals -->
+                <div class="card-body border-top">
+                    <div class="row justify-content-end">
+                        <div class="col-md-5">
+                            <div class="totals-box">
+                                <div class="total-row">
+                                    <span class="text-muted">Subtotal</span>
+                                    <span>@Model.Subtotal.ToString("C2")</span>
+                                </div>
+                                @if (Model.TotalDiscount > 0)
+                                {
+                                    <div class="total-row" style="color:var(--color-danger)">
+                                        <span>Desconto</span>
+                                        <span>— @Model.TotalDiscount.ToString("C2")</span>
+                                    </div>
+                                }
+                                <div class="total-row grand">
+                                    <span>TOTAL</span>
+                                    <span>@Model.Total.ToString("C2")</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card-body">
+                    <div class="empty-state py-4">
+                        <i class="bi bi-box-seam"></i>
+                        <h5>Nenhum item adicionado</h5>
+                        <p class="small">Clique em "Adicionar Item" para começar.</p>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Notes -->
+        @if (!string.IsNullOrEmpty(Model.Notes) || !string.IsNullOrEmpty(Model.TermsAndConditions))
+        {
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-chat-text text-primary"></i>
+                        <span>Observações e Termos</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(Model.Notes))
+                    {
+                        <div class="mb-3">
+                            <h6 class="text-muted small fw-bold text-uppercase">Observações</h6>
+                            <p class="mb-0" style="font-size:13px">@Model.Notes</p>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.TermsAndConditions))
+                    {
+                        <div>
+                            <h6 class="text-muted small fw-bold text-uppercase">Termos e Condições</h6>
+                            <p class="mb-0" style="font-size:12px; color:var(--color-text-muted)">@Model.TermsAndConditions</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Sidebar info -->
+    <div class="col-lg-4">
+        <!-- Client card -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-person-fill text-primary"></i>
+                    <span>Cliente</span>
+                </div>
+                <a asp-controller="Clients" asp-action="Details" asp-route-id="@Model.ClientId"
+                   class="btn btn-sm btn-outline-primary">Ver</a>
+            </div>
+            <div class="card-body">
+                <div class="fw-bold mb-1">@Model.ClientName</div>
+                @if (!string.IsNullOrEmpty(Model.ClientCompany))
+                {
+                    <div class="text-muted small mb-2">@Model.ClientCompany</div>
+                }
+                <div class="d-flex align-items-center gap-2 text-muted small">
+                    <i class="bi bi-envelope"></i>
+                    <a href="mailto:@Model.ClientEmail" class="text-decoration-none">@Model.ClientEmail</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity feed -->
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-activity text-primary"></i>
+                    <span>Histórico</span>
+                </div>
+            </div>
+            <div class="card-body">
+                @if (Model.Activities.Any())
+                {
+                    @foreach (var act in Model.Activities.Take(10))
+                    {
+                        <div class="activity-item">
+                            <div class="activity-dot"></div>
+                            <div>
+                                <div style="font-size:13px">@act.Description</div>
+                                <div class="activity-time">@act.OccurredAt.ToString("dd/MM/yyyy HH:mm")</div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted small text-center mb-0">Nenhuma atividade registrada.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lose Modal -->
+<div class="modal fade" id="loseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-x-circle text-danger me-2"></i>Marcar como Perdido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Lose" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <label class="form-label">Motivo da perda (opcional)</label>
+                    <textarea name="reason" class="form-control" rows="3"
+                              placeholder="Ex: Preço acima do esperado pelo cliente..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-x-circle me-1"></i>Confirmar Perda
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function copyLink() {
+    const url = `${window.location.origin}/Quotes/View/@Model.ViewToken`;
+    navigator.clipboard.writeText(url).then(() => {
+        const btn = document.getElementById('copyLinkBtn');
+        btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copiado!';
+        btn.classList.add('btn-success');
+        setTimeout(() => {
+            btn.innerHTML = '<i class="bi bi-link-45deg me-1"></i>Link do Cliente';
+            btn.classList.remove('btn-success');
+        }, 2000);
+    });
+}
+</script>
+}
